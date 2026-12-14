@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Read aloud</title>
+<meta name="claude:search" content="A PDF read-aloud app with a personal library. Open a PDF and it reads the text to you with your device's built-in voices, such as Apple's voices on a Mac, iPhone or iPad, including Hindi. Switch between a text view that highlights each sentence and a book view that shows the real pages. Books stay in your library with your place saved, so you can pause, leave and pick up again. Like an audiobook or text-to-speech reader for documents.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Read aloud">
+<meta name="theme-color" content="#2b1740">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=Figtree:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#2b1740,#160b22);
+--deep:light-dark(#3a2056,#1f1030);
+--paper:light-dark(#ffffff,#221830);
+--desk:light-dark(#efeaf4,#120a1b);
+--ink:light-dark(#1d1424,#ece6f3);
+--mute:light-dark(#6c6176,#a99db6);
+--line:light-dark(#e7e1ee,#3a2d4a);
+--hi:light-dark(#ffe1dc,#5a2430);
+--acc:#ff5a4e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,-apple-system,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
+header{color:#fff;padding:16px max(4vw,16px) 12px;display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center;justify-content:space-between}
+h1{font:800 clamp(26px,4vw,38px)/1.05 Figtree,sans-serif;margin:0;color:#fff}
+#fname{color:#d9cde6;font-size:15px;margin:4px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60vw}
+.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select,label.btn{font:600 16px Figtree,sans-serif;min-height:44px;border-radius:12px;border:0;cursor:pointer}
+button:focus-visible,select:focus-visible,label.btn:focus-within,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+label.btn{display:inline-flex;align-items:center;gap:8px;background:var(--acc);color:#fff;padding:0 18px}
+label.btn input{position:absolute;opacity:0;width:1px;height:1px}
+.ghost{background:#ffffff1c;color:#fff;padding:0 16px}
+.seg{display:inline-flex;background:#ffffff1c;border-radius:12px;padding:3px}
+.seg button{background:none;color:#e5dcef;padding:0 14px;min-height:38px;border-radius:9px}
+.seg button[aria-pressed=true]{background:#fff;color:#2b1740}
+.seg button:disabled{opacity:.4;cursor:default}
+main{flex:1;display:flex;flex-direction:column;min-height:0;padding:0 max(4vw,16px)}
+.view{flex:1;min-height:0;overflow-y:auto;border-radius:18px 18px 0 0}
+.view[hidden]{display:none}
+#page{background:var(--paper);padding:clamp(20px,4vw,48px) clamp(18px,5vw,64px) 40px;position:relative}
+#page.drag,#lib.drag{outline:4px dashed var(--acc);outline-offset:-12px}
+#text{max-width:66ch;margin:0 auto;font:400 clamp(18px,1.6vw,20px)/1.7 Literata,Georgia,serif}
+#text h2{font:600 14px Figtree,sans-serif;color:var(--mute);margin:32px 0 10px;border-top:1px solid var(--line);padding-top:14px}
+#text h2:first-child{margin-top:0;border:0;padding-top:0}
+#text p{margin:0 0 1em}
+.s{cursor:pointer;border-radius:4px;transition:background .15s}
+.s:hover{background:color-mix(in srgb,var(--hi) 50%,transparent)}
+.s.on{background:var(--hi);box-shadow:0 0 0 3px var(--hi)}
+#note{font:500 14px Figtree,sans-serif;color:var(--mute);max-width:66ch;margin:0 auto 18px}
+.status{max-width:66ch;margin:0 auto 18px;padding:12px 16px;border-radius:12px;background:var(--hi);color:var(--ink);font-size:15px}
+.status:empty{display:none}
+#book{background:var(--desk);padding:16px 12px 40px}
+.pg{position:relative;max-width:720px;margin:0 auto 14px;background:#fff;border-radius:4px;box-shadow:0 2px 10px #0000002a;cursor:pointer;outline:3px solid transparent;outline-offset:3px}
+.pg.on{outline-color:var(--acc)}
+.pg canvas{display:block;width:100%;height:100%;border-radius:4px}
+.pg span{position:absolute;right:8px;bottom:6px;font:600 13px Figtree,sans-serif;color:#6c6176;background:#ffffffd0;padding:1px 8px;border-radius:8px}
+#lib{background:var(--paper);padding:clamp(20px,4vw,40px) clamp(16px,4vw,48px) 40px}
+#lib h2{font:800 clamp(26px,3.4vw,34px)/1.05 Figtree,sans-serif;margin:0 0 6px}
+#lib .sub{color:var(--mute);margin:0 0 22px}
+#shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px;max-width:1100px}
+.bk{display:grid;grid-template-columns:56px minmax(0,1fr);gap:4px 14px;padding:14px;border:1px solid var(--line);border-radius:14px;align-items:center}
+.cover{grid-row:span 3;width:56px;height:76px;border-radius:3px 6px 6px 3px;background:linear-gradient(135deg,#ff5a4e,#b8306b);box-shadow:inset 5px 0 0 #00000030;color:#fff;font:800 22px Figtree,sans-serif;display:grid;place-items:center}
+.bk h3{font:700 17px/1.25 Figtree,sans-serif;margin:0;overflow-wrap:anywhere}
+.bk .meta{font-size:14px;color:var(--mute)}
+.prog{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.prog i{display:block;height:100%;background:var(--acc)}
+.bk .row2{grid-column:1/-1;display:flex;gap:8px;margin-top:8px}
+.bk .row2 button{flex:1;background:var(--acc);color:#fff}
+.bk .row2 button.rm{flex:0 0 auto;background:none;color:var(--mute);border:1px solid var(--line);padding:0 14px}
+.bk .row2 button.rm.sure{background:#c62828;color:#fff;border-color:#c62828}
+.empty{border:2px dashed var(--line);border-radius:14px;padding:28px;text-align:center;color:var(--mute);max-width:560px}
+footer{background:var(--deep);color:#fff;padding:12px max(4vw,16px) max(12px,env(safe-area-inset-bottom));display:grid;gap:10px}
+#cap{font:400 17px/1.5 Literata,Georgia,serif;color:#fff;max-height:4.6em;overflow:hidden;display:none}
+body.bookmode #cap{display:block}
+#bar{height:6px;background:#ffffff30;border-radius:3px;overflow:hidden;cursor:pointer}
+#fill{height:100%;width:0;background:var(--acc)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.ctl{display:flex;gap:8px;align-items:center}
+.ctl button{background:#ffffff1c;color:#fff;width:48px;padding:0}
+.ctl button svg{width:22px;height:22px;fill:currentColor;display:block;margin:auto}
+#play{background:var(--acc);width:64px;height:56px;border-radius:16px}
+#play svg{width:28px;height:28px}
+.opts{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;font-size:14px;color:#e5dcef}
+select{background:#ffffff1c;color:#fff;padding:0 12px;max-width:min(260px,70vw)}
+select option{color:#111;background:#fff}
+input[type=range]{accent-color:var(--acc);width:120px;height:44px}
+#pos{font-size:14px;color:#d9cde6;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){.s{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1 id="h1">Read aloud</h1><p id="fname">Sample text, open a PDF to replace it</p></div>
+  <div class="acts">
+    <div class="seg" role="group" aria-label="View">
+      <button id="vText" aria-pressed="true">Text</button>
+      <button id="vBook" aria-pressed="false" disabled>Book</button>
+      <button id="vLib" aria-pressed="false">Library</button>
+    </div>
+    <label class="btn" for="file">Add PDF<input id="file" type="file" accept="application/pdf,.pdf"></label>
+  </div>
+</header>
+<main>
+  <section id="page" class="view">
+    <div id="status" class="status"></div>
+    <p id="note">Tap any sentence to start reading from there. You can also drop a PDF onto this page.</p>
+    <article id="text"></article>
+  </section>
+  <section id="book" class="view" hidden></section>
+  <section id="lib" class="view" hidden>
+    <h2 id="libTitle">Your library</h2>
+    <p class="sub" id="libSub">Every PDF you add is kept on this device with your place saved.</p>
+    <div id="libStatus" class="status" style="margin-left:0"></div>
+    <div id="shelf"></div>
+  </section>
+</main>
+<footer>
+  <div id="cap" aria-live="off"></div>
+  <div id="bar" title="Jump to a point in the document"><div id="fill"></div></div>
+  <div class="row">
+    <div class="ctl">
+      <button id="prevp" aria-label="Previous page" title="Previous page"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+      <button id="prev" aria-label="Previous sentence" title="Previous sentence"><svg viewBox="0 0 24 24"><path d="M18 5v14L7 12zM5 5h2v14H5z" transform="translate(1 0)"/></svg></button>
+      <button id="play" aria-label="Play"><svg viewBox="0 0 24 24" id="pi"><path d="M7 4v16l13-8z"/></svg></button>
+      <button id="next" aria-label="Next sentence" title="Next sentence"><svg viewBox="0 0 24 24"><path d="M6 5v14l11-7zM17 5h2v14h-2z"/></svg></button>
+      <button id="nextp" aria-label="Next page" title="Next page"><svg viewBox="0 0 24 24"><path d="M4 5v14l11-7zM16 5h2v14h-2z"/></svg></button>
+    </div>
+    <span id="pos"></span>
+    <div class="opts">
+      <select id="voice" aria-label="Voice"></select>
+      <label>Speed <input id="rate" type="range" min="0.6" max="2" step="0.1" value="1"> <span id="rv">1.0×</span></label>
+    </div>
+  </div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script>
+/* Standalone build: keeps the library on this device (rows in localStorage, PDFs in IndexedDB). */
+(() => {
+  const K = 'ra:lib', load = () => { try { return JSON.parse(localStorage.getItem(K) || '{}'); } catch (e) { return {}; } };
+  const save = d => { try { localStorage.setItem(K, JSON.stringify(d)); } catch (e) {} };
+  const idb = new Promise((ok, no) => { const r = indexedDB.open('read-aloud', 1); r.onupgradeneeded = () => r.result.createObjectStore('pdfs'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+  const tx = (mode, fn) => idb.then(db => new Promise((ok, no) => { const t = db.transaction('pdfs', mode); const q = fn(t.objectStore('pdfs')); t.oncomplete = () => ok(q && q.result); t.onerror = () => no(t.error); }));
+  const subs = [], notify = () => subs.forEach(f => f());
+  const ref = path => ({ id: path.split('/').pop(), path,
+    async set(v){ const d = load(); d[path] = v; save(d); notify(); },
+    async update(v){ const d = load(); if (!d[path]) throw {code:'invalid_argument', message:'missing'}; d[path] = {...d[path], ...v}; save(d); notify(); },
+    async delete(){ const d = load(); delete d[path]; save(d); notify(); } });
+  const db = { doc: ref, collection: cp => ({ doc: id => ref(cp + '/' + (id || Date.now().toString(36) + Math.random().toString(36).slice(2, 6))),
+    onSnapshot(next){ const f = () => { const d = load(); next({metadata:{fromCache:false}, docs: Object.keys(d).filter(k => k.startsWith(cp + '/')).map(k => ({id: k.split('/').pop(), exists: true, data: () => d[k]}))}); }; subs.push(f); setTimeout(f, 0); return () => {}; } }) };
+  const assets = { async upload(f){ const id = 'pdf' + Date.now().toString(36); await tx('readwrite', s => s.put(f, id)); return {id, url: '/_blob/' + id}; },
+    async delete(id){ await tx('readwrite', s => s.delete(id)); } };
+  const user = { id: async () => 'local', name: async () => '' };
+  const realFetch = window.fetch.bind(window);
+  window.fetch = async (u, o) => { const m = typeof u === 'string' && u.match(/^\/_blob\/(.+)$/);
+    if (!m) return realFetch(u, o);
+    const b = await tx('readonly', s => s.get(decodeURIComponent(m[1])));
+    return b ? new Response(b) : new Response('', {status: 404}); };
+  window.claude = { use: async n => ({db, assets, user})[n] || null };
+})();
+</script>
+<script>
+/*TEXT*/
+const SCRIPTS = [
+  ['hi', /[ऀ-ॿ]/g, 'Hindi'], ['pa', /[਀-੿]/g, 'Punjabi'], ['ur', /[؀-ۿ]/g, 'Urdu'],
+  ['bn', /[ঀ-৿]/g, 'Bengali'], ['gu', /[઀-૿]/g, 'Gujarati'], ['ta', /[஀-௿]/g, 'Tamil'],
+  ['te', /[ఀ-౿]/g, 'Telugu'], ['kn', /[ಀ-೿]/g, 'Kannada'], ['ml', /[ഀ-ൿ]/g, 'Malayalam'],
+  ['zh', /[一-鿿]/g, 'Chinese'], ['ja', /[぀-ヿ]/g, 'Japanese'], ['ko', /[가-힯]/g, 'Korean'],
+  ['ru', /[Ѐ-ӿ]/g, 'Russian'], ['el', /[Ͱ-Ͽ]/g, 'Greek'], ['he', /[֐-׿]/g, 'Hebrew'], ['th', /[฀-๿]/g, 'Thai']
+];
+function detectLang(text, fallback){
+  const sample = text.slice(0, 200000);
+  const latin = (sample.match(/[A-Za-z]/g) || []).length;
+  let best = null, bestN = 0;
+  for (const [code, re, name] of SCRIPTS){ const n = (sample.match(re) || []).length; if (n > bestN){ best = {code, name}; bestN = n; } }
+  return best && bestN > latin ? best : {code: fallback, name: ''};
+}
+// lines of a page, from pdf.js text items. Built from positions, since scanned
+// books often mark every word as a line end and their lines drift up or down.
+function pageLines(items){
+  const lines = []; let cur = null, px = 0, py = 0;
+  for (const it of items){
+    if (!('str' in it) || !it.str) continue;
+    const t = it.transform, x = t[4], y = t[5], h = Math.hypot(t[2], t[3]) || it.height || 10;
+    if (!cur || Math.abs(y - py) > h * 0.6 || x < px - h){ cur = {y, h, s:''}; lines.push(cur); }
+    else if (x - px > h * 0.12 && !/\s$/.test(cur.s) && !/^\s/.test(it.str)) cur.s += ' ';
+    cur.s += it.str;
+    px = x + (it.width || 0); py = y;
+  }
+  for (const l of lines) l.s = l.s.replace(/\s+/g,' ').trim();
+  return lines.filter(l => l.s);
+}
+const letters = s => (s.match(/[\p{L}\p{N}]/gu) || []).length;
+// scan noise: bits of borders and smudges read as letters
+function isJunk(s){
+  if (/^[\d०-९&.\-–— ]{1,6}$/.test(s)) return true;               // page numbers, also in Devanagari digits
+  const marks = (s.match(/[्্੍્]/g) || []).length;    // halant runs come from OCR of lines and dots
+  if (marks >= 3 && marks / s.length > 0.25) return true;
+  if (letters(s) < 3 && !/[?!।|"“”'’]/.test(s)) return true;
+  return false;
+}
+const headKey = s => s.replace(/[^\p{L}\p{M} ]/gu, "").replace(/\s+/g, " ").trim();
+// pages: array of line arrays -> array of paragraph arrays
+function buildParas(pages){
+  // lines repeated at the top or bottom of many pages are running headers or footers
+  const count = new Map();
+  for (const ls of pages){
+    const edge = new Set([...ls.slice(0, 3), ...ls.slice(-2)].map(l => headKey(l.s)).filter(k => k.length > 2 && k.length < 60));
+    for (const k of edge) count.set(k, (count.get(k) || 0) + 1);
+  }
+  // a book title or story title repeated on 3+ pages; its first appearance is kept as the heading
+  const heads = new Set([...count].filter(([k, n]) => n >= 3 && k.length < 50 && letters(k) >= 3).map(([k]) => k));
+  const seen = new Set();
+  return pages.map(ls => {
+    const keep = ls.filter((l, i) => {
+      if (isJunk(l.s)) return false;
+      const k = headKey(l.s);
+      if ((i < 3 || i >= ls.length - 2) && heads.has(k) && !/[।?!|]/.test(l.s)){ if (seen.has(k)) return false; seen.add(k); }
+      return true;
+    });
+    const paras = []; let buf = '', lastY = null, lastH = 10;
+    for (const l of keep){
+      const gap = lastY == null ? 0 : Math.abs(lastY - l.y);
+      if (buf && gap > lastH * 1.9){ paras.push(buf); buf = ''; }
+      buf = !buf ? l.s : /[a-z\u0900-\u097F]-$/.test(buf) && /^[a-z\u0900-\u097F]/.test(l.s) ? buf.slice(0, -1) + l.s : buf + ' ' + l.s;
+      lastY = l.y; lastH = l.h;
+    }
+    if (buf) paras.push(buf);
+    return paras.map(p => p.replace(/(\S) ?\|+(?=\s|$)/g, '$1 ।'));
+  });
+}
+function splitSentences(t){
+  const out = t.match(/[^.!?…।॥|]+(?:[.!?…।॥|]+["'”’)\]]*|$)\s*/g) || [t];
+  const merged = [];
+  for (const s of out.map(x => x.trim()).filter(Boolean)){
+    // very short fragments (e.g. "Dr.", "Fig. 2.", a lone quote) stay with what follows
+    if (merged.length && letters(merged[merged.length-1]) < 12) merged[merged.length-1] += ' ' + s;
+    else merged.push(s);
+  }
+  // long runs without punctuation are cut so speech stays responsive
+  return merged.flatMap(s => s.length <= 320 ? [s] : (s.match(/.{1,300}(?:[,;:]\s|\s|$)/g) || [s]).map(x => x.trim()).filter(Boolean));
+}
+// what the voice hears: no symbols it would spell out
+const forSpeech = s => s.replace(/[*#_~^<>\\|{}\[\]•]+/g, ' ').replace(/(['"“”‘’])\s*\1+/g, '$1').replace(/\s+/g, ' ').trim();
+/*END*/
+{
+const $ = id => document.getElementById(id);
+const synth = window.speechSynthesis;
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem('ra:'+k); return v==null ? d : JSON.parse(v) }catch(e){ return d } },
+  set(k, v){ try{ localStorage.setItem('ra:'+k, JSON.stringify(v)) }catch(e){} }
+};
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uiLang = (navigator.language || 'en').slice(0,2);
+
+const SAMPLE = [[
+  "This is a sample passage, shown until you open a PDF.",
+  "Press play and your device reads it aloud. On a Mac, iPhone or iPad that means Apple's own voices, the same ones Siri and Spoken Content use.",
+  "Each sentence lights up as it is read. Tap any sentence to jump straight to it, or use the arrows to skip a sentence or a whole page.",
+  "Add a PDF and it goes into your library with your place saved. Switch to Book to see the real pages while it reads."
+]];
+
+let doc = {name:'sample', lang: uiLang, langName: '', pages: SAMPLE.map(p => [p.join(' ')])};
+let pdf = null, bookId = null;
+let sents = [];
+let idx = 0, playing = false, token = 0;
+let voices = [];
+let view = 'text';
+
+function showStatus(msg){ $('status').textContent = msg; }
+
+/* ---------- text view ---------- */
+function render(){
+  sents = [];
+  let html = '';
+  doc.pages.forEach((paras, pi) => {
+    if (doc.name !== 'sample') html += `<h2>Page ${pi+1}</h2>`;
+    if (!paras.length) html += `<p style="color:var(--mute)">No text on this page.</p>`;
+    paras.forEach(para => {
+      html += '<p>' + splitSentences(para).map(s => {
+        sents.push({t:s, page:pi});
+        return `<span class="s" data-i="${sents.length-1}">${esc(s)}</span>`;
+      }).join(' ') + '</p>';
+    });
+  });
+  $('text').innerHTML = html;
+  $('text').lang = doc.lang;
+  $('cap').lang = doc.lang;
+  idx = Math.min(store.get('pos:'+doc.name, 0), Math.max(sents.length-1, 0));
+}
+
+function scrollInto(box, el, force){
+  const r = el.getBoundingClientRect(), pr = box.getBoundingClientRect();
+  if (force || r.top < pr.top + 40 || r.bottom > pr.bottom - 80)
+    box.scrollBy({top: r.top - pr.top - pr.height/3, behavior: force || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+}
+
+let lastPage = -1;
+function mark(scroll = true, force = false){
+  document.querySelectorAll('.s.on').forEach(e => e.classList.remove('on'));
+  const el = document.querySelector(`.s[data-i="${idx}"]`);
+  if (el){ el.classList.add('on'); if (scroll && view === 'text') scrollInto($('page'), el, force); }
+  const s = sents[idx];
+  $('cap').textContent = s ? s.t : '';
+  $('fill').style.width = sents.length ? ((idx+1)/sents.length*100)+'%' : '0';
+  $('pos').textContent = s ? (doc.pages.length > 1 ? `Page ${s.page+1} of ${doc.pages.length} · ` : '') + `${idx+1} / ${sents.length}` : '';
+  if (s && s.page !== lastPage){
+    document.querySelector('.pg.on')?.classList.remove('on');
+    const pg = document.querySelector(`.pg[data-p="${s.page}"]`);
+    if (pg){ pg.classList.add('on'); if (scroll && view === 'book') $('book').scrollTo({top: pg.offsetTop - 12}); }
+    lastPage = s.page;
+  }
+  store.set('pos:'+doc.name, idx);
+  saveSoon();
+}
+
+/* ---------- book view: real pages, drawn only near the screen ---------- */
+let pageObs = null;
+function buildBook(){
+  pageObs?.disconnect();
+  $('book').innerHTML = '';
+  lastPage = -1;
+  if (!pdf) return;
+  const sizes = doc.sizes || [];
+  $('book').innerHTML = doc.pages.map((_, p) => `<div class="pg" data-p="${p}" style="aspect-ratio:${sizes[p] || 0.72}" title="Read from page ${p+1}"><canvas></canvas><span>${p+1}</span></div>`).join('');
+  pageObs = new IntersectionObserver(es => es.forEach(e => e.isIntersecting ? drawPage(e.target) : clearPage(e.target)), {root: $('book'), rootMargin: '150% 0px'});
+  document.querySelectorAll('.pg').forEach(el => pageObs.observe(el));
+}
+async function drawPage(el){
+  if (el.dataset.drawn) return;
+  el.dataset.drawn = '1';
+  const myPdf = pdf;
+  try{
+    const page = await pdf.getPage(+el.dataset.p + 1);
+    if (myPdf !== pdf || !el.dataset.drawn) return;
+    const base = page.getViewport({scale: 1});
+    const w = el.clientWidth || 600, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const vp = page.getViewport({scale: w * dpr / base.width});
+    const c = el.querySelector('canvas');
+    c.width = vp.width; c.height = vp.height;
+    await page.render({canvasContext: c.getContext('2d'), viewport: vp}).promise;
+  }catch(e){ delete el.dataset.drawn; }
+}
+function clearPage(el){
+  if (!el.dataset.drawn) return;
+  delete el.dataset.drawn;
+  const c = el.querySelector('canvas'); c.width = 0; c.height = 0;
+}
+$('book').onclick = e => {
+  const pg = e.target.closest('.pg'); if (!pg) return;
+  const p = +pg.dataset.p;
+  for (let q = p; q < doc.pages.length; q++){ const i = pageStart(q); if (i >= 0) return go(i); }
+};
+
+function setView(v){
+  if (v === 'book' && !pdf) v = 'text';
+  view = v;
+  $('page').hidden = v !== 'text'; $('book').hidden = v !== 'book'; $('lib').hidden = v !== 'lib';
+  [['vText','text'],['vBook','book'],['vLib','lib']].forEach(([id, n]) => $(id).setAttribute('aria-pressed', v === n));
+  document.body.classList.toggle('bookmode', v === 'book');
+  if (v !== 'lib') store.set('view', v);
+  lastPage = -1;
+  if (v !== 'lib') mark(true, true);
+  if (v === 'lib') renderShelf();
+}
+$('vText').onclick = () => setView('text');
+$('vBook').onclick = () => setView('book');
+$('vLib').onclick = () => setView('lib');
+
+/* ---------- speech ---------- */
+function setPlayIcon(){
+  $('pi').innerHTML = playing ? '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>' : '<path d="M7 4v16l13-8z"/>';
+  $('play').setAttribute('aria-label', playing ? 'Pause' : 'Play');
+}
+
+function speak(direct){
+  if (engine() === 'claude') return claudeSpeak();
+  const my = ++token;
+  if (synth.speaking || synth.pending) synth.cancel();
+  if (!playing || !sents[idx]) { playing = false; setPlayIcon(); return; }
+  const text = forSpeech(sents[idx].t);
+  const advance = () => {
+    if (my !== token || !playing) return;
+    if (idx < sents.length-1){ idx++; mark(); speak(); }
+    else { playing = false; setPlayIcon(); saveNow(); }
+  };
+  mark();
+  if (!/[\p{L}\p{N}]/u.test(text)) { if (direct && idx < sents.length-1){ idx++; return speak(true); } setTimeout(advance, 0); return; }
+  const u = new SpeechSynthesisUtterance(text);
+  const v = voices.find(v => v.voiceURI === $('voice').value);
+  u.lang = v ? v.lang : doc.lang;
+  if (v && !plainVoice) u.voice = v;
+  u.rate = +$('rate').value;
+  let started = false;
+  u.onstart = () => { started = true; heard = true; };
+  u.onend = () => { started = true; advance(); };
+  // some iPhone voices stay silent when chosen by name; if nothing starts, retry once with just the language
+  if (!heard) setTimeout(() => {
+    if (my !== token || !playing || started) return;
+    if (!plainVoice){ plainVoice = true; speak(); } else noSound();
+  }, 3000);
+  u.onerror = e => {
+    if (my !== token || e.error === 'interrupted' || e.error === 'canceled') return;
+    playing = false; setPlayIcon(); showStatus('Speech stopped: ' + e.error + '. Press play to try again.');
+  };
+  // iPhone and iPad only allow speech that starts inside the tap itself, so the first sentence is spoken right away.
+  // Later ones wait a moment, since Safari can drop an utterance queued in the same tick as cancel().
+  if (direct) synth.speak(u); else setTimeout(() => { if (my === token) synth.speak(u); }, 30);
+}
+
+function pause(){
+  if (!playing) return;
+  playing = false; token++; synth && synth.cancel(); if (tts && tts.active()) tts.stop().catch(() => {}); setPlayIcon(); saveNow();
+}
+
+/* iPhones mute page speech while the ring/silent switch is on silent. Playing a moment of silent
+   audio from the tap moves the page to media playback, which the switch does not mute. */
+let unlockEl = null;
+function unlockAudio(){
+  try{
+    if (!unlockEl){
+      const n = 8000, buf = new ArrayBuffer(44 + n * 2), d = new DataView(buf);
+      const w = (o, s) => [...s].forEach((c, i) => d.setUint8(o + i, c.charCodeAt(0)));
+      w(0,'RIFF'); d.setUint32(4, 36 + n*2, true); w(8,'WAVE'); w(12,'fmt '); d.setUint32(16,16,true); d.setUint16(20,1,true); d.setUint16(22,1,true);
+      d.setUint32(24,16000,true); d.setUint32(28,32000,true); d.setUint16(32,2,true); d.setUint16(34,16,true); w(36,'data'); d.setUint32(40,n*2,true);
+      unlockEl = new Audio(URL.createObjectURL(new Blob([buf], {type:'audio/wav'})));
+      unlockEl.setAttribute('playsinline', '');
+    }
+    unlockEl.currentTime = 0;
+    unlockEl.play().catch(() => {});
+  }catch(e){}
+}
+
+/* ---------- when the device voice stays silent ---------- */
+let heard = false, plainVoice = false;
+function noSound(){
+  playing = false; token++; synth.cancel(); setPlayIcon();
+  const hasLang = voices.some(v => langOf(v) === doc.lang);
+  const msg = [`Your device's voice did not start. What this page can see: speech ${synth ? 'available' : 'missing'}, ${voices.length} voices${doc.langName ? `, ${doc.langName} voice ${hasLang ? 'found' : 'not found'}` : ''}.`];
+  if (!voices.length) msg.push('With no voices listed, this app or browser is not letting the page use Apple speech.');
+  else if (doc.langName && !hasLang) msg.push(`Add a ${doc.langName} voice in Settings, Accessibility, Spoken Content, Voices.`);
+  msg.push('Check the silent switch and volume too.');
+  if (tts) msg.push('Or pick a Claude voice in the voice menu and press play.');
+  showStatus(msg.join(' '));
+}
+
+/* ---------- Claude voice, for where the device voice cannot play ---------- */
+let tts = null, batchEnd = -1, addAt = -1;
+const engine = () => $('voice').value.startsWith('claude:') ? 'claude' : 'device';
+function batch(from){
+  const out = []; let i = from;
+  while (i < sents.length && out.length < 8){
+    const t = forSpeech(sents[i].t).slice(0, 2000);
+    if (/[\p{L}\p{N}]/u.test(t)) out.push({text: t, id: 's' + i});
+    i++;
+  }
+  batchEnd = i - 1;
+  addAt = out.length > 2 ? +out[out.length - 3].id.slice(1) : (out[0] ? +out[0].id.slice(1) : -1);
+  return out;
+}
+function claudeSpeak(){
+  const my = ++token;
+  if (synth && (synth.speaking || synth.pending)) synth.cancel();
+  if (!playing || !sents[idx]){ playing = false; setPlayIcon(); return; }
+  mark();
+  const lines = batch(idx);
+  if (!lines.length){ playing = false; setPlayIcon(); return; }
+  tts.speak(lines, {voice: $('voice').value.slice(7), rate: +$('rate').value, language: doc.lang}).catch(e => {
+    if (my !== token || !e || e.code === 'stopped') return;
+    playing = false; setPlayIcon();
+    showStatus(e.code === 'no_gesture' ? 'Press play again to start the Claude voice.' : e.code === 'not_granted' ? 'Reading aloud is turned off for this page in its Permissions menu.' : 'The Claude voice could not play: ' + (e.message || e.code));
+  });
+}
+async function startTts(){
+  const cl = window.claude; if (!cl || !cl.use) return;
+  tts = await cl.use('tts').catch(() => null);
+  if (!tts) return;
+  tts.onLine(({id}) => {
+    if (!playing || engine() !== 'claude' || !id) return;
+    const i = +id.slice(1);
+    if (i !== idx){ idx = i; mark(); }
+    if (i >= addAt && batchEnd < sents.length - 1){
+      const lines = batch(batchEnd + 1);
+      if (lines.length) tts.add(lines, {voice: $('voice').value.slice(7), rate: +$('rate').value, language: doc.lang}).catch(() => {});
+    }
+  });
+  tts.onState(({state, reason}) => {
+    if (state !== 'idle' || engine() !== 'claude' || !playing) return;
+    if (reason === 'replaced') return;
+    if (reason === 'completed' && batchEnd >= sents.length - 1){ playing = false; setPlayIcon(); saveNow(); return; }
+    if (reason !== 'completed'){ playing = false; setPlayIcon(); saveNow(); }
+  });
+  loadVoices();
+}
+
+function go(i){
+  idx = Math.max(0, Math.min(sents.length-1, i));
+  mark();
+  if (playing) speak();
+}
+
+function pageStart(p){ return sents.findIndex(s => s.page === p); }
+
+$('play').onclick = () => {
+  if (playing) return pause();
+  if (!synth && engine() !== 'claude'){ showStatus(tts ? 'This browser has no built-in speech. Pick a Claude voice in the voice menu.' : 'This browser has no built-in speech. Try Safari on a Mac, iPhone or iPad.'); return; }
+  playing = true; setPlayIcon();
+  if (view === 'lib') setView(pdf ? (store.get('view','text')) : 'text');
+  if (synth && synth.paused) synth.resume();
+  unlockAudio();
+  speak(true);
+};
+$('next').onclick = () => go(idx+1);
+$('prev').onclick = () => go(idx-1);
+$('nextp').onclick = () => { const p = sents[idx]?.page ?? 0; for (let q = p+1; q < doc.pages.length; q++){ const i = pageStart(q); if (i >= 0) return go(i); } };
+$('prevp').onclick = () => {
+  const p = sents[idx]?.page ?? 0, st = pageStart(p);
+  if (idx > st) return go(st);
+  for (let q = p-1; q >= 0; q--){ const i = pageStart(q); if (i >= 0) return go(i); }
+};
+$('text').onclick = e => { const s = e.target.closest('.s'); if (s) go(+s.dataset.i); };
+$('bar').onclick = e => { const r = $('bar').getBoundingClientRect(); go(Math.floor((e.clientX - r.left)/r.width*sents.length)); };
+$('rate').oninput = () => { $('rv').textContent = (+$('rate').value).toFixed(1)+'×'; store.set('rate', +$('rate').value); };
+$('rate').onchange = () => { if (playing && engine() === 'claude') tts.setRate?.(+$('rate').value); else if (playing) speak(); };
+$('voice').onchange = () => { store.set('voice:'+doc.lang, $('voice').value); if (playing) speak(); };
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input,select,button')) return;
+  if (e.code === 'Space'){ e.preventDefault(); $('play').click(); }
+  else if (e.key === 'ArrowRight') go(idx+1);
+  else if (e.key === 'ArrowLeft') go(idx-1);
+});
+// leaving the app, locking the phone or switching tabs pauses and keeps your place
+document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); saveNow(); } });
+window.addEventListener('pagehide', () => { pause(); saveNow(); });
+
+/* ---------- voices: listed for the document's language first ---------- */
+const NOVELTY = /^(albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|junior|ralph|kathy|fred|grandma|grandpa|eddy|flo|reed|rocko|sandy|shelley)\b/i;
+const APPLE = /siri|samantha|alex|ava|allison|susan|daniel|karen|moira|tessa|fiona|veena|rishi|lekha|kiyara|serena|zoe|evan|nathan|joelle|noelle|aaron|fred|victoria|kate|oliver|enhanced|premium/i;
+const langOf = v => (v.lang || '').replace('_','-').slice(0,2).toLowerCase();
+function loadVoices(){
+  voices = (synth ? synth.getVoices() : []).filter(v => !NOVELTY.test(v.name));
+  const claudeOpts = tts ? `<optgroup label="Claude voices">${['buttery','airy','glassy','rounded'].map(n => `<option value="claude:${n}">Claude, ${n}</option>`).join('')}</optgroup>` : '';
+  if (!voices.length){ $('voice').innerHTML = (claudeOpts || '<option value="">Device voice</option>'); const sv = store.get('voice:'+doc.lang, ''); if (sv && [...$('voice').options].some(o => o.value === sv)) $('voice').value = sv; return 0; }
+  const lang = doc.lang;
+  const score = v => (langOf(v) === lang ? 100 : langOf(v) === uiLang ? 50 : 0) + (/premium/i.test(v.name) ? 30 : /enhanced/i.test(v.name) ? 20 : 0) + (/siri/i.test(v.name) ? 15 : 0) + (v.localService ? 10 : 0) + (APPLE.test(v.name) ? 5 : 0) + (/^(samantha|lekha)\b/i.test(v.name) ? 25 : 0) + (v.default ? 3 : 0);
+  voices.sort((a,b) => score(b) - score(a) || a.name.localeCompare(b.name));
+  const mine = voices.filter(v => langOf(v) === lang), rest = voices.filter(v => langOf(v) !== lang);
+  const opt = v => `<option value="${esc(v.voiceURI)}">${esc(v.name)} (${esc(v.lang)})</option>`;
+  $('voice').innerHTML = (mine.length ? `<optgroup label="${esc(doc.langName || 'This document')}">${mine.map(opt).join('')}</optgroup>` : '') +
+    (rest.length ? `<optgroup label="Other languages">${rest.map(opt).join('')}</optgroup>` : '') + claudeOpts;
+  const saved = store.get('voice:'+lang, '') || (lang === uiLang ? store.get('voice', '') : '');
+  $('voice').value = (mine.some(v => v.voiceURI === saved) || (tts && saved.startsWith('claude:'))) ? saved : voices[0].voiceURI;
+  return mine.length;
+}
+loadVoices();
+if (synth) synth.onvoiceschanged = loadVoices;
+
+/* ---------- PDF ---------- */
+async function loadPdf(data, name, label, opts = {}){
+  if (!window.pdfjsLib){ showStatus('The PDF reader could not load. Check your connection and reload the page.'); return false; }
+  pause();
+  setView(store.get('view','text') === 'book' ? 'book' : 'text');
+  showStatus('Opening ' + label + '…');
+  try{
+    const p = await pdfjsLib.getDocument({data}).promise;
+    const raw = [], sizes = [];
+    for (let n = 1; n <= p.numPages; n++){
+      showStatus(`Reading page ${n} of ${p.numPages}…`);
+      const page = await p.getPage(n);
+      const vp = page.getViewport({scale: 1});
+      sizes.push(+(vp.width / vp.height).toFixed(4));
+      raw.push(pageLines((await page.getTextContent()).items));
+      page.cleanup();
+    }
+    const pages = buildParas(raw);
+    const all = pages.flat().join(' ');
+    const lg = detectLang(all, uiLang);
+    let metaTitle = '';
+    try{ metaTitle = ((await p.getMetadata()).info?.Title || '').split(/\s+-\s+/)[0].trim(); }catch(e){}
+    pdf?.destroy();
+    pdf = p;
+    doc = {name, lang: lg.code, langName: lg.name, pages, sizes};
+    bookId = opts.bookId || null;
+    if (opts.pos != null) store.set('pos:'+name, opts.pos);
+    $('fname').textContent = label;
+    $('vBook').disabled = false;
+    render();
+    buildBook();
+    savedIdx = idx;
+    const hasVoice = loadVoices();
+    setView(view === 'lib' ? 'text' : view);
+    const tips = [];
+    if (all.length < 20) tips.push('This PDF has no readable text. It is probably a scanned image, which would need OCR first. You can still look at it in Book view.');
+    else {
+      if (idx > 0) tips.push('Picked up where you left off. Press play to continue.');
+      if (synth && lg.name && voices.length && !hasVoice) tips.push(`This looks like ${lg.name}, but this device has no ${lg.name} voice yet. Add one in Settings, Accessibility, Spoken Content, Voices, then reload this page.`);
+    }
+    showStatus(tips.join(' '));
+    return {pages: pages.length, lang: lg.code, total: sents.length, title: metaTitle.length > 1 && metaTitle.length < 120 ? metaTitle : ''};
+  }catch(err){
+    showStatus('Could not open that file: ' + (err && err.message || err));
+    return false;
+  }
+}
+
+async function openFile(file){
+  if (!file) return;
+  if (!/pdf$/i.test(file.type) && !/\.pdf$/i.test(file.name)){ showStatus('That is not a PDF.'); setView('text'); return; }
+  const name = file.name + ':' + file.size;
+  const have = lib.find(b => b.file === file.name && b.size === file.size);
+  const data = new Uint8Array(await file.arrayBuffer());
+  const info = await loadPdf(data, name, file.name, have ? {bookId: have.id, pos: have.pos} : {});
+  if (!info || have) return;
+  addToLibrary(file, info);
+}
+$('file').onchange = e => { openFile(e.target.files[0]); e.target.value = ''; };
+for (const box of [$('page'), $('lib'), $('book')]){
+  box.addEventListener('dragover', e => { e.preventDefault(); box.classList.add('drag'); });
+  box.addEventListener('dragleave', () => box.classList.remove('drag'));
+  box.addEventListener('drop', e => { e.preventDefault(); box.classList.remove('drag'); openFile(e.dataTransfer.files[0]); });
+}
+
+/* ---------- library: PDFs kept as assets, one private db row per book ---------- */
+let db = null, assets = null, uid = null, lib = [], libState = 'loading', libUnsub = null;
+let savedIdx = -1, saving = false, saveTimer = null;
+const titleOf = f => f.replace(/\.pdf$/i, '').replace(/_text$/i, '').replace(/[_]+/g, ' ').trim();
+const fmtDate = t => t ? new Date(t).toLocaleDateString(undefined, {day:'numeric', month:'short', year: new Date(t).getFullYear() === new Date().getFullYear() ? undefined : 'numeric'}) : '';
+
+function renderShelf(){
+  const s = $('shelf');
+  $('libStatus').textContent =
+    libState === 'loading' ? 'Opening your library…' :
+    libState === 'slow' ? 'Your library is taking a while to load. It will appear here as soon as it can be reached.' :
+    libState === 'off' ? 'The library needs you signed in to Claude to keep your books. You can still read any PDF you add, and this device remembers your place.' : '';
+  if (libState !== 'ready' && libState !== 'slow') { s.innerHTML = ''; return; }
+  if (!lib.length){ s.innerHTML = '<div class="empty">No books yet. Tap <b>Add PDF</b> or drop one here, and it will be kept on this shelf with your place saved.</div>'; return; }
+  s.innerHTML = lib.map(b => {
+    const pct = b.total ? Math.round(((b.pos || 0) + 1) / b.total * 100) : 0;
+    const cur = b.id === bookId;
+    return `<article class="bk" data-id="${esc(b.id)}">
+      <div class="cover" lang="${esc(b.lang || '')}">${esc((b.title || '?').trim().charAt(0).toUpperCase())}</div>
+      <h3 lang="${esc(b.lang || '')}">${esc(b.title || b.file || 'Untitled')}</h3>
+      <div class="meta">${b.pages ? esc(b.pages) + ' pages · ' : ''}${b.pos ? pct + '% read' : 'Not started'}${b.readAt ? ' · ' + esc(fmtDate(b.readAt)) : ''}</div>
+      <div class="prog"><i style="width:${b.pos ? pct : 0}%"></i></div>
+      <div class="row2"><button class="open">${cur ? 'Back to reading' : b.pos ? 'Continue' : 'Start reading'}</button><button class="rm" aria-label="Remove from library">Remove</button></div>
+    </article>`;
+  }).join('');
+}
+
+$('shelf').onclick = async e => {
+  const card = e.target.closest('.bk'); if (!card) return;
+  const b = lib.find(x => x.id === card.dataset.id); if (!b) return;
+  if (e.target.closest('.open')){
+    if (b.id === bookId) return setView(store.get('view','text'));
+    setView('text');
+    showStatus('Fetching ' + (b.title || 'book') + '…');
+    try{
+      const res = await fetch('/_blob/' + encodeURIComponent(b.assetId));
+      if (!res.ok) throw new Error('the file is no longer stored (' + res.status + ')');
+      const data = new Uint8Array(await res.arrayBuffer());
+      await loadPdf(data, b.file + ':' + b.size, b.title || b.file, {bookId: b.id, pos: b.pos || 0});
+      db.doc(`data/users/${uid}/${b.id}`).update({readAt: Date.now()}).catch(() => {});
+    }catch(err){ showStatus('Could not open this book: ' + (err.message || err)); }
+  }
+  const rm = e.target.closest('.rm');
+  if (rm){
+    if (!rm.classList.contains('sure')){ rm.classList.add('sure'); rm.textContent = 'Tap again to remove'; setTimeout(() => { rm.classList.remove('sure'); rm.textContent = 'Remove'; }, 4000); return; }
+    rm.disabled = true;
+    try{
+      await db.doc(`data/users/${uid}/${b.id}`).delete();
+      if (assets && b.assetId) assets.delete(b.assetId).catch(() => {});
+      if (b.id === bookId) bookId = null;
+    }catch(err){ $('libStatus').textContent = 'Could not remove it: ' + (err.message || err.code); rm.disabled = false; }
+  }
+};
+
+async function addToLibrary(file, info){
+  if (libState !== 'ready' || !assets){ if (libState === 'off') showStatus('Reading now. This book is not saved to a library because you are not signed in.'); return; }
+  const note = $('status').textContent;
+  $('status').textContent = (note ? note + ' ' : '') + 'Saving to your library…';
+  try{
+    const a = await assets.upload(file);
+    const ref = db.collection('data/users/' + uid).doc();
+    const row = {title: info.title || titleOf(file.name), file: file.name, size: file.size, assetId: a.id, pages: info.pages, total: info.total, lang: info.lang, pos: idx, addedAt: Date.now(), readAt: Date.now()};
+    await ref.set(row);
+    bookId = ref.id; savedIdx = idx;
+    $('status').textContent = note || '';
+  }catch(err){
+    $('status').textContent = 'Reading now, but it could not be saved to your library: ' + (err.message || err.code || err);
+  }
+}
+
+// your place is written when you pause, leave, or every 20 sentences while listening
+function saveSoon(){
+  if (!bookId || !db) return;
+  if (Math.abs(idx - savedIdx) >= 20) saveNow();
+  else { clearTimeout(saveTimer); saveTimer = setTimeout(() => { if (!playing) saveNow(); }, 4000); }
+}
+async function saveNow(){
+  clearTimeout(saveTimer);
+  if (!bookId || !db || !uid || idx === savedIdx || saving) return;
+  saving = true;
+  const at = idx;
+  try{ await db.doc(`data/users/${uid}/${bookId}`).update({pos: at, total: sents.length, readAt: Date.now()}); savedIdx = at; }
+  catch(e){}
+  saving = false;
+  if (idx !== savedIdx && !playing) saveNow();
+}
+
+async function startLibrary(){
+  const cl = window.claude;
+  if (!cl || !cl.use){ libState = 'off'; renderShelf(); return; }
+  const slow = setTimeout(() => { if (libState === 'loading'){ libState = 'slow'; renderShelf(); } }, 10000);
+  const [d, u, a] = await Promise.all([cl.use('db'), cl.use('user'), cl.use('assets')]).catch(() => [null, null, null]);
+  uid = u ? await u.id() : null;
+  if (!d || !uid){ clearTimeout(slow); libState = 'off'; renderShelf(); return; }
+  db = d; assets = a;
+  u.name().then(n => { if (n){ const first = n.split(/\s+/)[0]; $('libTitle').textContent = first + "'s library"; } });
+  let first = true;
+  libUnsub = db.collection('data/users/' + uid).onSnapshot(snap => {
+    lib = snap.docs.filter(x => x.exists && x.data().assetId).map(x => ({id: x.id, ...x.data()})).sort((x, y) => (y.readAt || 0) - (x.readAt || 0));
+    if (!snap.metadata.fromCache){ clearTimeout(slow); libState = 'ready'; }
+    else if (libState === 'loading') libState = 'slow';
+    if (view === 'lib') renderShelf();
+    if (first && lib.length && !pdf && libState === 'ready'){ first = false; setView('lib'); }
+  }, err => { clearTimeout(slow); libState = 'off'; renderShelf(); });
+}
+
+$('rate').value = store.get('rate', 1); $('rate').oninput();
+render();
+mark(false);
+if (!synth) showStatus('This browser has no built-in speech. Try Safari on a Mac, iPhone or iPad.');
+startLibrary();
+startTts();
+}
+</script>
+<script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+</body>
+</html>
